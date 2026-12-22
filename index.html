@@ -175,8 +175,6 @@
   <script>
     // =========================================================================
     // 1. INITIAL DATA (27 ORDERS, 3 EXTRA INCOMES, 4 EXPENSES, 2 PRODUCTS)
-    //    Single Status System: Menunggu | Diproses | Selesai | Dibatalkan
-    //    Rule: Selesai = Sudah Bayar (Uang Diterima, Omzet Selesai, Saldo Kas)
     // =========================================================================
     const INITIAL_PRODUCTS = [
       { id: 'PRD-DINDING', name: 'Kalender Dinding (A3+)', shortName: 'Kalender Dinding', price: 80, hpp: 0, stock: 100 },
@@ -265,22 +263,22 @@
         incomes: cloneData(INITIAL_INCOMES),
         expenses: cloneData(INITIAL_EXPENSES),
         products: cloneData(INITIAL_PRODUCTS),
-                settings: { gasUrl: 'https://script.google.com/macros/s/AKfycbxG_MtR48xlC68IFBpmx95juxSJ_ijnwvjxeVfJf4h5GfG1brWA98vE2v0msUeVADFCzA/exec', connected: true }
+        settings: { gasUrl: 'https://script.google.com/macros/s/AKfycbxG_MtR48xlC68IFBpmx95juxSJ_ijnwvjxeVfJf4h5GfG1brWA98vE2v0msUeVADFCzA/exec', connected: true }
       };
     }
 
-     function saveState() {
-   try {
-     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-   } catch (e) {
-     console.error('Error saving state:', e);
-   }
-   updateSyncBadges();
-   // Otomatis sinkron ke Google Sheets setiap ada perubahan
-   if (state.settings && state.settings.gasUrl && state.settings.connected) {
-     pushToSheets();
-   }
- }
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.error('Error saving state:', e);
+      }
+      updateSyncBadges();
+      // Otomatis sinkron ke Google Sheets setiap ada perubahan dari aplikasi
+      if (state.settings && state.settings.gasUrl && state.settings.connected) {
+        pushToSheets();
+      }
+    }
 
     function updateSyncBadges() {
       const live = Boolean(state.settings && state.settings.gasUrl && state.settings.connected);
@@ -496,7 +494,7 @@
     }
 
     // =========================================================================
-    // 5. DASHBOARD (NO RECENT ORDERS LIST)
+    // 5. DASHBOARD
     // =========================================================================
     function filterByPeriod(items, period, start, end) {
       if (period === 'all') return items;
@@ -718,7 +716,7 @@
     }
 
     // =========================================================================
-    // 6. PESANAN (FULL CRUD, NO STATUS BAYAR)
+    // 6. PESANAN
     // =========================================================================
     function getFilteredOrders() {
       return state.orders.filter(o => {
@@ -994,7 +992,7 @@
     }
 
     // =========================================================================
-    // 7. PEMASUKAN (BLUE) & PENGELUARAN (ORANGE)
+    // 7. PEMASUKAN & PENGELUARAN
     // =========================================================================
     function renderIncome(el) {
       renderCashPage(el, {
@@ -1420,8 +1418,11 @@
       }
     }
 
-    async function pullFromSheets() {
-      if (!state.settings.gasUrl) return showToast('URL belum diatur', 'error');
+    async function pullFromSheets(silent = false) {
+      if (!state.settings.gasUrl) {
+        if (!silent) showToast('URL belum diatur', 'error');
+        return;
+      }
       try {
         const res = await fetch(state.settings.gasUrl + '?action=getAll');
         const data = await res.json();
@@ -1430,11 +1431,15 @@
         if (data.expenses) state.expenses = data.expenses;
         if (data.products) state.products = data.products;
         state.settings.connected = true;
-        saveState();
+
+        // Simpan ke localStorage saja agar tidak memicu pushToSheets() balik
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        updateSyncBadges();
         renderContent();
-        showToast('Data berhasil ditarik dari Google Sheets');
+
+        if (!silent) showToast('Data berhasil ditarik dari Google Sheets');
       } catch (e) {
-        showToast('Gagal menarik data dari Sheets', 'error');
+        if (!silent) showToast('Gagal menarik data dari Sheets', 'error');
       }
     }
 
@@ -1466,7 +1471,7 @@
     }
 
     // =========================================================================
-    // 9. BOOTSTRAP
+    // 9. BOOTSTRAP + AUTO-REFRESH
     // =========================================================================
     document.addEventListener('DOMContentLoaded', () => {
       const overlay = document.getElementById('modalOverlay');
@@ -1477,6 +1482,25 @@
       }
       renderNav();
       renderContent();
+
+      // 1. Auto-tarik data sekali saat aplikasi baru dibuka
+      if (state.settings && state.settings.gasUrl) {
+        pullFromSheets(true);
+      }
+
+      // 2. Auto-tarik data setiap 30 detik selama tab sedang dibuka
+      setInterval(() => {
+        if (!document.hidden && state.settings && state.settings.gasUrl) {
+          pullFromSheets(true);
+        }
+      }, 30000);
+
+      // 3. Langsung auto-tarik begitu kamu pindah balik ke tab Quatinink
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && state.settings && state.settings.gasUrl) {
+          pullFromSheets(true);
+        }
+      });
     });
   </script>
 </body>
