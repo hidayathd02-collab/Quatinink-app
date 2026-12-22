@@ -269,14 +269,18 @@
       };
     }
 
-    function saveState() {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      } catch (e) {
-        console.error('Error saving state:', e);
-      }
-      updateSyncBadges();
-    }
+     function saveState() {
+   try {
+     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+   } catch (e) {
+     console.error('Error saving state:', e);
+   }
+   updateSyncBadges();
+   // Otomatis sinkron ke Google Sheets setiap ada perubahan
+   if (state.settings && state.settings.gasUrl && state.settings.connected) {
+     pushToSheets();
+   }
+ }
 
     function updateSyncBadges() {
       const live = Boolean(state.settings && state.settings.gasUrl && state.settings.connected);
