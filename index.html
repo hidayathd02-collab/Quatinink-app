@@ -1488,18 +1488,7 @@
         pullFromSheets(true);
       }
 
-      // 2. Auto-tarik data setiap 30 detik selama tab sedang dibuka
-      setInterval(() => {
-        if (!document.hidden && state.settings && state.settings.gasUrl) {
-          pullFromSheets(true);
-        }
-      }, 30000);
-
-      // 3. Langsung auto-tarik begitu kamu pindah balik ke tab Quatinink
-      document.addEventListener('visibilitychange', () => {
-        if (!document.hidden && state.settings && state.settings.gasUrl) {
-          pullFromSheets(true);
-        }
+      
       });
     });
   </script>
